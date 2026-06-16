@@ -1,8 +1,10 @@
 # Cealshell Proxy
 
 A small, self-hostable proxy that turns a Git host reference into an installable
-Roblox model. Point the [Cealshell CLI](https://cealshell.dev) at your own
-instance and you never have to publish through a central registry.
+Roblox model — with **no central registry**. Packages aren't published or
+namespaced here; they live in whatever GitHub or Codeberg repo their author
+chose, and the proxy resolves `owner:repo[@version]` on demand. Point the
+[Cealshell CLI](https://cealshell.dev) at the official instance or run your own.
 
 It is **stateless** apart from a tiny version cache: it resolves
 `owner:repo[@version]` against a source provider (GitHub or Codeberg), fetches
