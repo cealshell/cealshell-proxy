@@ -2,7 +2,7 @@
  * Source providers — where packages come from.
  *
  * A source provider knows how to turn an `owner/repo` reference into a set of
- * installable versions (each backed by a Roblox `.rbxm` asset). GitHub and
+ * installable versions (each backed by a Roblox `.rbxm`/`.rbxmx` asset). GitHub and
  * Codeberg (Forgejo) are the providers today; the abstraction exists so others
  * can be added without touching the proxy/registry plumbing. Note the contract
  * assumes a release-with-attached-asset model — platforms without releases
@@ -15,7 +15,7 @@ export interface ProviderVersion {
   /** Raw upstream release/tag identifier, e.g. "v1.2.0". */
   rawTag: string;
   releaseNotes: string | null;
-  /** Direct download URL for the .rbxm asset. */
+  /** Direct download URL for the .rbxm/.rbxmx asset. */
   rbxmUrl: string;
   /** Upstream release id (for de-duplication / change detection). */
   releaseId: string | null;
@@ -63,6 +63,22 @@ export interface SourceProvider {
    * raising {@link ProviderNotFound}. Throws only on unexpected transport errors.
    */
   fetchManifest(owner: string, repo: string, token?: string): Promise<RepoManifest | null>;
+}
+
+/**
+ * Pick the installable model asset from a release's asset list.
+ *
+ * Roblox ships models in two interchangeable containers: `.rbxm` (binary) and
+ * `.rbxmx` (XML). `rbx-reader` parses both, so accept either and prefer the
+ * binary when a release attaches both.
+ */
+export function pickModelAsset(assets: any[] | null | undefined): any | null {
+  const named = (assets || []).filter((a: any) => typeof a?.name === 'string');
+  return (
+    named.find((a: any) => a.name.toLowerCase().endsWith('.rbxm')) ||
+    named.find((a: any) => a.name.toLowerCase().endsWith('.rbxmx')) ||
+    null
+  );
 }
 
 /** Thrown when a repository does not exist (or is not visible) on the provider. */

@@ -15,6 +15,8 @@ export function slugify(text: string): string {
 }
 
 export function normalizeVersion(version: string): string {
-  // Normalize semantic versioning (strip a leading "v").
-  return version.replace(/^v/, '').trim();
+  // Normalize semantic versioning (strip a leading "v", as in "v1.2.0"). Only
+  // when a digit follows, so a non-semver tag like "very-cool-update" keeps its
+  // first letter instead of resolving to "ery-cool-update".
+  return version.replace(/^v(?=\d)/, '').trim();
 }

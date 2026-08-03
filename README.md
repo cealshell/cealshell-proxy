@@ -8,7 +8,7 @@ chose, and the proxy resolves `owner:repo[@version]` on demand. Point the
 
 It is **stateless** apart from a tiny version cache: it resolves
 `owner:repo[@version]` against a source provider (GitHub or Codeberg), fetches
-the release's `.rbxm` asset (or one committed via `cealshell.toml`), parses it
+the release's `.rbxm`/`.rbxmx` asset (or one committed via `cealshell.toml`), parses it
 into the instance tree the plugin consumes, and returns it. No accounts, no
 uploads, no download tracking.
 
@@ -97,8 +97,9 @@ cshl remote set https://proxy.example.com
 
 Either of:
 
-1. **Release asset** — attach a `.rbxm` to a GitHub/Codeberg release. The proxy
-   serves the newest release that ships one.
+1. **Release asset** — attach a `.rbxm` or `.rbxmx` to a GitHub/Codeberg release.
+   The proxy serves the newest release that ships one, preferring `.rbxm` when a
+   release carries both.
 2. **`cealshell.toml`** — commit a manifest pointing at a `.rbxm` in the repo,
    no release needed. See [docs/manifest.md](docs/manifest.md). When present it
    takes precedence over releases.

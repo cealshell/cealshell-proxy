@@ -96,7 +96,7 @@ async function handleProxy(providerId: string, req: Request, res: Response) {
   }
 
   if (versionRow.rows.length === 0) {
-    return fail(res, 404, 'version_not_found', `No installable version '${version}' for '${owner}/${repo}'. Ship a .rbxm in a release asset, or add a cealshell.toml pointing to one.`);
+    return fail(res, 404, 'version_not_found', `No installable version '${version}' for '${owner}/${repo}'. Ship a .rbxm or .rbxmx in a release asset, or add a cealshell.toml pointing to one.`);
   }
 
   const row = versionRow.rows[0];

@@ -1,6 +1,6 @@
 # cealshell.toml (point at a .rbxm without a release)
 
-By default the proxy installs the `.rbxm` asset attached to a repo's latest
+By default the proxy installs the `.rbxm`/`.rbxmx` asset attached to a repo's latest
 release. Creators who don't want to cut releases can instead commit a
 `cealshell.toml` to the repo's default branch. When present it takes precedence
 over releases — the proxy reads it and serves the `.rbxm` it points to.

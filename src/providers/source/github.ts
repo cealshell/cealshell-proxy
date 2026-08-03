@@ -2,13 +2,13 @@
  * GitHub source provider.
  *
  * Resolves `owner/repo` to its published GitHub releases, keeping only releases
- * that ship a `.rbxm` asset (the installable Roblox model). This is the same
+ * that ship a `.rbxm`/`.rbxmx` asset (the installable Roblox model). This is the same
  * release-scanning logic the legacy `syncGitHubReleases` used, lifted behind the
  * SourceProvider interface so the proxy and the registry don't hard-code GitHub.
  */
 import axios from 'axios';
 import { normalizeVersion } from '../../utils.js';
-import { ProviderVersion, RepoManifest, SourceProvider, ProviderNotFound } from './types.js';
+import { ProviderVersion, RepoManifest, SourceProvider, ProviderNotFound, pickModelAsset } from './types.js';
 
 const GITHUB_API = 'https://api.github.com';
 const GITHUB_RAW = 'https://raw.githubusercontent.com';
@@ -47,7 +47,7 @@ export const githubSource: SourceProvider = {
     const versions: ProviderVersion[] = [];
     for (const release of data) {
       if (release.draft) continue;
-      const rbxmAsset = (release.assets || []).find((a: any) => typeof a.name === 'string' && a.name.endsWith('.rbxm'));
+      const rbxmAsset = pickModelAsset(release.assets);
       if (!rbxmAsset) continue;
 
       versions.push({

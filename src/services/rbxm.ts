@@ -1,7 +1,7 @@
 /**
  * RBXM parsing — shared by the GitHub proxy.
  *
- * Fetches a release's `.rbxm` asset and converts it into the Lua-friendly
+ * Fetches a release's `.rbxm`/`.rbxmx` asset and converts it into the Lua-friendly
  * instance tree the Cealshell plugin consumes. Lives in services/* (not a
  * route) so the proxy can use it without importing from routes/*.
  */
@@ -86,7 +86,12 @@ export async function parseRbxmToInstances(rbxmUrl: string, token?: string): Pro
     console.log(`[Parse] Fetched rbxm file, size: ${buffer.length} bytes`);
 
     const parsed = rbxReader.parseBuffer(buffer);
-    const result = parsed.result || parsed.instances || [];
+    // For binary `.rbxm` the reader's `result` holds only the roots, but for XML
+    // `.rbxmx` it holds every instance flat — taking it as-is would install each
+    // descendant a second time at the top level. Keep the parentless ones; the
+    // rest come along under `Children`.
+    const all = parsed.result || parsed.instances || [];
+    const result = Array.isArray(all) ? all.filter((i: any) => !i?.Parent) : all;
 
     console.log(`[Parse] Parsed result type: ${typeof result}, isArray: ${Array.isArray(result)}, length: ${Array.isArray(result) ? result.length : 'N/A'}`);
 
