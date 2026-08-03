@@ -19,7 +19,8 @@
     "express-rate-limit": "^7.1.5",
     "helmet": "^7.1.0",
     "pg": "^8.11.3",
-    "rbx-reader": "^1.5.10"
+    "rbx-reader": "^1.5.10",
+    "semver": "^7.8.5"
   },
   "devDependencies": {
     "@types/cors": "^2.8.17",
@@ -27,6 +28,7 @@
     "@types/express-rate-limit": "^6.0.0",
     "@types/node": "^20.10.6",
     "@types/pg": "^8.11.2",
+    "@types/semver": "^7.8.0",
     "ts-node": "^10.9.2",
     "tsx": "^4.21.0",
     "typescript": "^5.3.3"

@@ -8,6 +8,11 @@
  * It resolves the repo through the source provider and returns the install
  * payload (parsed instances). Resolved versions are cached in package_versions;
  * no request logging or download counting is performed.
+ *
+ * Package *registries* are served the same way but by a separate handler:
+ * `GET /wally/:ref` and `GET /pesde/:ref`, where `:ref` is `scope:name[@range]`.
+ * They return the same envelope, but the payload is assembled from source
+ * archives plus a resolved dependency graph rather than a prebuilt `.rbxm`.
  */
 import express, { Router, Request, Response } from 'express';
 import { query } from '../db/connection.js';
@@ -16,11 +21,16 @@ import {
   ProviderNotFound,
 } from '../providers/source/index.js';
 import {
+  getRegistryProvider,
+  RegistryNotFound,
+} from '../providers/registry/index.js';
+import {
   parseProxyRef,
   upsertProxyPackage,
   syncPackageVersions,
 } from '../services/registry.js';
 import { parseRbxmToInstances } from '../services/rbxm.js';
+import { resolveGraph } from '../services/resolver.js';
 
 // --- Envelope helpers (shared with the v2 surface the CLI already speaks) -----
 function ok(res: Response, data: unknown, status = 200) {
@@ -106,6 +116,72 @@ async function handleProxy(providerId: string, req: Request, res: Response) {
 export function makeProxyRouter(providerId: string): Router {
   const router: Router = express.Router();
   router.get('/:ref', (req, res) => handleProxy(providerId, req, res));
+  return router;
+}
+
+/**
+ * Registry handler — the wally/pesde counterpart to {@link handleProxy}.
+ *
+ * Source providers hand back a prebuilt `.rbxm`; registries hand back source
+ * archives plus a dependency graph, so this resolves the graph and builds the
+ * whole thing into one instance tree (see `services/resolver.ts`).
+ *
+ * Nothing is written to `packages`/`package_versions`: those rows exist to cache
+ * a resolved release asset URL, which has no analogue here — the registry's own
+ * version list is the source of truth and every payload is built from it.
+ */
+async function handleRegistry(providerId: string, req: Request, res: Response) {
+  const provider = getRegistryProvider(providerId);
+  if (!provider) {
+    return fail(res, 400, 'unknown_provider', `Unknown registry '${providerId}'`);
+  }
+
+  const parsed = parseProxyRef(req.params.ref);
+  if (!parsed) {
+    return fail(res, 400, 'bad_reference', `Invalid reference '${req.params.ref}'. Use scope:name[@version].`);
+  }
+  const { owner: scope, repo: name, version } = parsed;
+
+  // "latest" is Cealshell's spelling; the resolver speaks semver ranges.
+  const range = version === 'latest' ? '*' : version;
+
+  try {
+    const { root, packages } = await resolveGraph(provider, scope, name, range);
+    const rootPackage = packages[0];
+
+    return ok(res, {
+      package: {
+        provider: provider.id,
+        owner: scope,
+        // The installed instance name, so `require(Packages.Component)` matches
+        // what actually lands in the tree.
+        repo: rootPackage.instanceName,
+        // The registry's own package name — what an update has to re-request.
+        slug: name,
+        version: rootPackage.version,
+      },
+      instances: [root],
+      release_notes: null,
+      // Informational: what the dependency walk pulled in, for the CLI summary.
+      dependencies: packages.slice(1).map((p) => ({
+        owner: p.scope,
+        name: p.name,
+        version: p.version,
+      })),
+    });
+  } catch (err) {
+    if (err instanceof RegistryNotFound) {
+      return fail(res, 404, 'not_found', err.message);
+    }
+    console.error(`[${provider.id}] resolve failed:`, err);
+    return fail(res, 502, 'resolve_failed', `Failed to resolve '${scope}/${name}' from ${provider.label}`);
+  }
+}
+
+/** A router for a single registry, mounted at e.g. `/wally`. */
+export function makeRegistryRouter(providerId: string): Router {
+  const router: Router = express.Router();
+  router.get('/:ref', (req, res) => handleRegistry(providerId, req, res));
   return router;
 }
 

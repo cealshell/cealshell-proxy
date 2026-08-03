@@ -4,8 +4,9 @@ import helmet from 'helmet';
 import rateLimit from 'express-rate-limit';
 import dotenv from 'dotenv';
 import { initializeDatabase } from './db/connection.js';
-import { makeProxyRouter, defaultProxyHandler } from './routes/registry.js';
+import { makeProxyRouter, makeRegistryRouter, defaultProxyHandler } from './routes/registry.js';
 import { listSourceProviders } from './providers/source/index.js';
+import { listRegistryProviders } from './providers/registry/index.js';
 
 dotenv.config();
 
@@ -76,6 +77,14 @@ app.get('/health', (req: Request, res: Response) => {
 for (const provider of listSourceProviders()) {
   app.use(`/${provider.id}`, makeProxyRouter(provider.id));
 }
+
+// Package registries (e.g. /wally/scope:name@range). These always carry an
+// explicit prefix — a bare `owner:repo` means a GitHub repo, never a registry
+// package — so they never collide with the default handler below.
+for (const provider of listRegistryProviders()) {
+  app.use(`/${provider.id}`, makeRegistryRouter(provider.id));
+}
+
 app.get('/:ref', defaultProxyHandler);
 
 // Error handling

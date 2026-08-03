@@ -22,12 +22,19 @@ uploads, no download tracking.
 | --- | --- |
 | `GET /github/:ref` | Resolve `:ref` through GitHub |
 | `GET /codeberg/:ref` | Resolve `:ref` through Codeberg (Forgejo/Gitea) |
+| `GET /wally/:ref` | Resolve `:ref` through the [Wally](https://wally.run) registry |
+| `GET /pesde/:ref` | Resolve `:ref` through the [pesde](https://pesde.dev) registry |
 | `GET /:ref` | Default — resolves `owner:repo[@version]` through GitHub |
 | `GET /health` | Liveness check |
 
 `:ref` is `owner:repo[@version]`, e.g. `janisfox:marble` or
 `janisfox:marble@1.2.0`. Omitting the version resolves to the newest published
 one. (`owner/repo` is also accepted.)
+
+For the registry routes `:ref` is `scope:name[@range]`, and the version part
+accepts a full semver range — `wally/sleitnick:component@^2` or
+`pesde/jiwonz:signal@>=0.1.0, <0.2.0`. A range that matches no published version
+is a 404 rather than a silent downgrade.
 
 The response envelope is:
 
@@ -41,6 +48,41 @@ The response envelope is:
   }
 }
 ```
+
+Registry responses use the same envelope and additionally carry a
+`dependencies` array listing everything the graph walk pulled in.
+
+## Registry packages (Wally / pesde)
+
+Source providers serve a repository's prebuilt `.rbxm`. Registries instead
+publish *source archives* plus a manifest of dependencies, so those routes do
+more work:
+
+1. Resolve the requested range against the registry's published versions.
+2. Walk the dependency graph transitively, picking the highest version that
+   satisfies each range and sharing one copy per package where ranges allow.
+3. Convert every archive to instances using Rojo's file conventions
+   (`init.luau` collapses into its folder, `*.server.luau` becomes a `Script`,
+   and a committed `default.project.json` wins over all of it).
+4. Link them together in a wally-style `_Index` tree so each package's own
+   `require` calls resolve unchanged inside Studio.
+
+Both registries' layouts are reproduced faithfully, because published code is
+compiled against them: Wally packages find dependencies as siblings
+(`require(script.Parent.Promise)`), pesde packages in a `roblox_packages` folder
+(`require(script.Parent.Parent.roblox_packages.go)`).
+
+Only Roblox-targeted pesde packages are installable; a package published solely
+for Lune or Luau is reported as not found. Nothing is written to the version
+cache for registry routes — the registry's own version list is authoritative.
+
+Relevant environment variables (all optional):
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `WALLY_REGISTRY_URL` | `https://api.wally.run` | Point at a private Wally registry |
+| `WALLY_CLIENT_VERSION` | `0.3.2` | Sent as `Wally-Version`; the registry rejects downloads without it |
+| `PESDE_REGISTRY_URL` | `https://registry.pesde.dev` | Point at a private pesde registry |
 
 To use your instance from the CLI, set it as the remote:
 

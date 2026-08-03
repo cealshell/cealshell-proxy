@@ -30,10 +30,13 @@ export interface CealshellManifest {
   releaseNotes?: string;
 }
 
-type TomlTable = Record<string, unknown>;
+export type TomlTable = Record<string, unknown>;
 
-/** Parse a (small, flat) TOML document into nested plain objects. */
-function parseToml(text: string): TomlTable {
+/**
+ * Parse a (small, flat) TOML document into nested plain objects. Exported
+ * because the registry providers read `pesde.toml` with the same reader.
+ */
+export function parseToml(text: string): TomlTable {
   const root: TomlTable = {};
   let current: TomlTable = root;
 
@@ -96,7 +99,43 @@ function parseValue(raw: string): unknown {
   if (raw === 'true') return true;
   if (raw === 'false') return false;
   if (/^-?\d+(\.\d+)?$/.test(raw)) return Number(raw);
+  // Single-line inline array, e.g. pesde's `build_files = ["src"]`. Nested
+  // arrays and multi-line arrays aren't emitted by the manifests we read.
+  if (raw.startsWith('[') && raw.endsWith(']')) {
+    const body = raw.slice(1, -1).trim();
+    if (!body) return [];
+    return splitTopLevel(body).map((item) => parseValue(item.trim()));
+  }
   return raw; // bare/unquoted fallback
+}
+
+/** Split on commas that aren't inside a quoted string. */
+function splitTopLevel(body: string): string[] {
+  const parts: string[] = [];
+  let quote: string | null = null;
+  let start = 0;
+  for (let i = 0; i < body.length; i++) {
+    const ch = body[i];
+    if (quote) {
+      if (ch === quote && body[i - 1] !== '\\') quote = null;
+    } else if (ch === '"' || ch === "'") {
+      quote = ch;
+    } else if (ch === ',') {
+      parts.push(body.slice(start, i));
+      start = i + 1;
+    }
+  }
+  const tail = body.slice(start).trim();
+  if (tail) parts.push(tail);
+  return parts;
+}
+
+/** Read a string array (a missing or non-array key yields undefined). */
+export function readStringArray(table: TomlTable, key: string): string[] | undefined {
+  const v = table[key];
+  if (!Array.isArray(v)) return undefined;
+  const items = v.filter((x): x is string => typeof x === 'string' && x.trim() !== '');
+  return items.length > 0 ? items : undefined;
 }
 
 function readString(table: TomlTable, key: string): string | undefined {
